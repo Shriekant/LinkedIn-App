@@ -1,0 +1,16 @@
+package com.cs.linkedin.connections_service.event;
+
+import lombok.Builder;
+import lombok.Data;
+
+/**
+ * Author: Shrikant Kundur
+ * Created on: 20-04-2026 at 16:34
+ * Description: [Write description here]
+ */
+@Data
+public class SendConnectionRequestEvent {
+
+    private Long senderId;
+    private Long receiverId;
+}

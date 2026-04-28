@@ -1,0 +1,30 @@
+package com.cs.linkedin.notification_service.service;
+
+import com.cs.linkedin.notification_service.entity.Notification;
+import com.cs.linkedin.notification_service.repository.NotificationRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+/**
+ * Author: Shrikant Kundur
+ * Created on: 20-04-2026 at 18:04
+ * Description: [Write description here]
+ */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class SendNotificationService {
+
+    private final NotificationRepository notificationRepository;
+
+    public void send(Long userId, String message)
+    {
+        Notification notification = new Notification();
+        notification.setUserId(userId);
+        notification.setMessage(message);
+        notificationRepository.save(notification);
+        log.info("Notification Saved for user {}", userId);
+
+    }
+}

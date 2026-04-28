@@ -1,0 +1,72 @@
+package com.cs.linkedin.posts_service.service;
+
+import com.cs.linkedin.posts_service.auth.UserContextHolder;
+import com.cs.linkedin.posts_service.entity.Post;
+import com.cs.linkedin.posts_service.entity.PostLike;
+import com.cs.linkedin.posts_service.event.PostLikedEvent;
+import com.cs.linkedin.posts_service.exceptions.BadRequestException;
+import com.cs.linkedin.posts_service.exceptions.ResourceNotFoundException;
+import com.cs.linkedin.posts_service.repository.PostLikeRepository;
+import com.cs.linkedin.posts_service.repository.PostRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Service;
+
+/**
+ * Author: Shrikant Kundur
+ * Created on: 12-04-2026 at 22:12
+ * Description: [Write description here]
+ */
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class PostLikeService {
+
+    private final PostLikeRepository postLikeRepository;
+    private final PostRepository postRepository;
+
+    private final KafkaTemplate<Long, PostLikedEvent> kafkaTemplate;
+    public void likePost(Long postId)
+    {
+        log.info("Attempting to like the post with Id {}", postId);
+        Long userId = UserContextHolder.getCurrentUserId();
+
+        Post post = postRepository.findById(postId).orElseThrow(()->new  ResourceNotFoundException("Post Not found with Id"+postId));
+
+        boolean alreadyLiked = postLikeRepository.existsByUserIdAndPostId(userId, postId);
+
+        if(alreadyLiked) throw new BadRequestException("Can not like same post again");
+
+        PostLike postLike = new PostLike();
+        postLike.setPostId(postId);
+        postLike.setUserId(userId);
+        postLikeRepository.save(postLike);
+
+        PostLikedEvent postLikedEvent = PostLikedEvent.builder()
+                                .postId(postId)
+                                .likedByUserId(userId)
+                                .creatorId(post.getUserId()).build();
+
+        kafkaTemplate.send("post-liked-topic",postId, postLikedEvent);
+        log.info("Post with id liked successfully", postId);
+    }
+
+    public void unlikePost(Long postId) {
+
+        log.info("Attempting to like the post with Id {}", postId);
+
+        Long userId = UserContextHolder.getCurrentUserId();
+        boolean exist = postRepository.existsById(postId);
+
+        if(!exist) throw new  ResourceNotFoundException("Post Not found with Id"+postId);
+
+        boolean alreadyLiked = postLikeRepository.existsByUserIdAndPostId(userId, postId);
+
+        if(!alreadyLiked) throw new BadRequestException("Can not unlike post which is not liked");
+
+        postLikeRepository.deleteByUserIdAndPostId(userId,postId);
+
+        log.info("Post with id unliked successfully", postId);
+    }
+}
